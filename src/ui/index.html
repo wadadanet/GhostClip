@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>GhostClip — LAN Ephemeral Clipboard</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1b2435;
+      --border: #2a364d;
+      --text: #eef3fb;
+      --muted: #93a4be;
+      --accent: #4f8cff;
+      --accent-hover: #6aa0ff;
+      --danger: #ef5350;
+      --danger-bg: rgba(239, 83, 80, 0.14);
+      --warn: #ffb74d;
+      --warn-bg: rgba(255, 183, 77, 0.14);
+      --ok: #4caf50;
+      --ok-bg: rgba(76, 175, 80, 0.15);
+      --radius: 14px;
+      --tap-min: 48px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 16px 16px 64px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: 0.02em;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .badge.ok {
+      color: #81c784;
+      border-color: rgba(76, 175, 80, 0.45);
+      background: var(--ok-bg);
+    }
+
+    .badge.warn {
+      color: var(--warn);
+      border-color: rgba(255, 183, 77, 0.45);
+      background: var(--warn-bg);
+    }
+
+    .badge.danger {
+      color: #ff8a80;
+      border-color: rgba(239, 83, 80, 0.45);
+      background: var(--danger-bg);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--text);
+      min-height: var(--tap-min);
+      padding: 10px 16px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    button:hover {
+      border-color: #465a7d;
+      background: #232f45;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger {
+      background: var(--danger-bg);
+      border-color: rgba(239, 83, 80, 0.45);
+      color: #ff8a80;
+    }
+
+    button.danger:hover {
+      background: rgba(239, 83, 80, 0.25);
+    }
+
+    button.small {
+      min-height: 44px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* PIN Auth */
+    .auth-box {
+      max-width: 440px;
+      margin: 32px auto;
+      text-align: center;
+    }
+
+    .auth-box p {
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .pin-input {
+      width: 100%;
+      min-height: 58px;
+      font-family: var(--mono);
+      font-size: 2rem;
+      letter-spacing: 0.35em;
+      text-align: center;
+      background: var(--bg);
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin: 14px 0;
+    }
+
+    .pin-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+
+    .keypad button {
+      min-height: 58px;
+      font-size: 1.35rem;
+      font-family: var(--mono);
+    }
+
+    .auth-error {
+      color: #ff8a80;
+      background: var(--danger-bg);
+      border: 1px solid rgba(239, 83, 80, 0.4);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.92rem;
+    }
+
+    /* Local Connection Panel */
+    .connect-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      .connect-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .connect-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .kv-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kv-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kv-value-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mono-pill {
+      font-family: var(--mono);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 1rem;
+      word-break: break-all;
+    }
+
+    .pin-big {
+      font-family: var(--mono);
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: 0.25em;
+      color: #8ab4ff;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 14px;
+    }
+
+    .qr-frame {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 12px;
+      width: 176px;
+      height: 176px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+
+    .qr-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .quest-tip {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    /* Composer */
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    input[type="text"], textarea, select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 0.96rem;
+    }
+
+    input[type="text"]:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: var(--tap-min);
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.93rem;
+      font-weight: 600;
+    }
+
+    .toggle-pill input {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .ttl-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ttl-wrap select {
+      width: auto;
+      min-height: var(--tap-min);
+      padding: 8px 12px;
+    }
+
+    /* Items list */
+    .items-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 8px 0 12px;
+      gap: 10px;
+    }
+
+    .items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 16px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background: rgba(19, 26, 38, 0.5);
+    }
+
+    .item-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .item-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .item-label {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .item-body {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 0.96rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .item-body.masked {
+      color: var(--muted);
+      letter-spacing: 0.18em;
+      user-select: none;
+    }
+
+    .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .item-actions .copy-btn {
+      flex: 1 1 180px;
+    }
+
+    .fallback-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--accent);
+    }
+
+    .fallback-box small {
+      color: var(--muted);
+    }
+
+    .fallback-input {
+      width: 100%;
+      font-family: var(--mono);
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      min-height: 48px;
+      font-size: 0.95rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2b3f;
+      color: #ffffff;
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      padding: 12px 20px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      z-index: 1000;
+      max-width: 92vw;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>GhostClip</h1>
+        <span id="conn-badge" class="badge"><span class="dot"></span><span id="conn-text">接続確認中</span></span>
+        <span class="badge">Zero Persistence</span>
+      </div>
+      <div id="header-actions" class="header-actions hidden">
+        <button id="toggle-connect-btn" type="button" class="small hidden">接続情報 (QR/PIN)</button>
+        <button id="clear-all-btn" type="button" class="danger small">すべて消去</button>
+      </div>
+    </header>
+
+    <!-- PIN Auth View -->
+    <section id="auth-view" class="card auth-box hidden">
+      <h2 class="card-title">PIN 認証</h2>
+      <p>PC 画面またはコンソールに表示されたワンタイム PIN を入力してください。</p>
+      <div id="auth-error" class="auth-error hidden"></div>
+      <input
+        id="pin-input"
+        class="pin-input"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+        placeholder="••••••"
+        aria-label="ワンタイム PIN"
+      >
+      <div class="keypad" aria-label="PIN テンキー">
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" data-key="clear">クリア</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="back">⌫</button>
+      </div>
+      <button id="auth-submit-btn" type="button" class="primary" style="width: 100%;">接続する</button>
+    </section>
+
+    <!-- Main App View -->
+    <main id="app-view" class="hidden">
+      <!-- PC Local Connection Info -->
+      <section id="connect-panel" class="card hidden">
+        <div class="card-header">
+          <h2 class="card-title">Quest / スマホ接続情報</h2>
+          <button id="hide-connect-btn" type="button" class="small">閉じる</button>
+        </div>
+        <div class="connect-grid">
+          <div class="connect-meta">
+            <div class="kv-row">
+              <span class="kv-label">LAN URL（Quest ブラウザで開く）</span>
+              <div class="kv-value-row">
+                <span id="lan-url-text" class="mono-pill"></span>
+                <button id="copy-lan-url-btn" type="button" class="small">URL をコピー</button>
+              </div>
+            </div>
+            <div class="kv-row">
+              <span class="kv-label">ワンタイム PIN</span>
+              <div class="kv-value-row">
+                <span id="pin-text" class="pin-big"></span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div id="qr-box" class="qr-frame" aria-label="LAN URL QR コード"></div>
+          </div>
+        </div>
+        <div class="quest-tip">
+          Quest ブラウザで初回アクセス時は自己署名証明書の警告が表示されます。「詳細設定」→「安全ではありませんがアクセスする」で進んだあと、上の PIN を入力してください。
+        </div>
+      </section>
+
+      <!-- Composer -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">テキスト / シークレットを送信</h2>
+          <span class="badge">Ctrl + Enter で送信</span>
+        </div>
+        <form id="send-form" class="form-grid">
+          <input id="label-input" type="text" maxlength="80" placeholder="ラベル（任意：例 YouTube API Key / パスワード）">
+          <textarea id="content-input" placeholder="ここにテキスト、URL、API Key などを貼り付け..."></textarea>
+          <div class="form-row">
+            <div class="toggles">
+              <label class="toggle-pill">
+                <input id="secret-toggle" type="checkbox" checked>
+                <span>伏せ字にする</span>
+              </label>
+              <label class="toggle-pill">
+                <input id="burn-toggle" type="checkbox">
+                <span>1回コピー後に自動削除</span>
+              </label>
+              <div class="ttl-wrap">
+                <span class="kv-label">自動消去</span>
+                <select id="ttl-select" aria-label="自動消去タイマー">
+                  <option value="60">1分</option>
+                  <option value="300" selected>5分</option>
+                  <option value="900">15分</option>
+                  <option value="1800">30分</option>
+                </select>
+              </div>
+            </div>
+            <button id="send-btn" type="submit" class="primary">送信する</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Items -->
+      <div class="items-header">
+        <h2 class="card-title">共有アイテム (<span id="items-count">0</span>)</h2>
+        <span class="kv-label">コピー後は自動でカウントダウン消去されます</span>
+      </div>
+      <div id="items-list" class="items-list"></div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const state = {
+        info: null,
+        items: [],
+        revealed: new Set(),
+        fallbackOpen: new Set(),
+        serverOffsetMs: 0,
+        sse: null,
+        reconnectDelayMs: 1000,
+        reconnectTimer: null,
+      };
+
+      const el = {
+        connBadge: document.getElementById('conn-badge'),
+        connText: document.getElementById('conn-text'),
+        headerActions: document.getElementById('header-actions'),
+        toggleConnectBtn: document.getElementById('toggle-connect-btn'),
+        clearAllBtn: document.getElementById('clear-all-btn'),
+        authView: document.getElementById('auth-view'),
+        authError: document.getElementById('auth-error'),
+        pinInput: document.getElementById('pin-input'),
+        authSubmitBtn: document.getElementById('auth-submit-btn'),
+        appView: document.getElementById('app-view'),
+        connectPanel: document.getElementById('connect-panel'),
+        hideConnectBtn: document.getElementById('hide-connect-btn'),
+        lanUrlText: document.getElementById('lan-url-text'),
+        copyLanUrlBtn: document.getElementById('copy-lan-url-btn'),
+        pinText: document.getElementById('pin-text'),
+        qrBox: document.getElementById('qr-box'),
+        sendForm: document.getElementById('send-form'),
+        labelInput: document.getElementById('label-input'),
+        contentInput: document.getElementById('content-input'),
+        secretToggle: document.getElementById('secret-toggle'),
+        burnToggle: document.getElementById('burn-toggle'),
+        ttlSelect: document.getElementById('ttl-select'),
+        itemsCount: document.getElementById('items-count'),
+        itemsList: document.getElementById('items-list'),
+        toast: document.getElementById('toast'),
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('hidden');
+        }, 2600);
+      }
+
+      function setConnStatus(kind, label) {
+        el.connBadge.className = 'badge' + (kind ? ' ' + kind : '');
+        el.connText.textContent = label;
+      }
+
+      async function apiFetch(url, options = {}) {
+        const res = await fetch(url, {
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(options.headers || {}),
+          },
+          ...options,
+        });
+        if (res.status === 401 && url !== '/api/auth') {
+          await bootstrap();
+          throw new Error('Unauthorized');
+        }
+        return res;
+      }
+
+      async function copyTextWithFallback(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (_) {
+            // Fall through to execCommand
+          }
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function formatRemaining(expiresAtMs) {
+        const now = Date.now() + state.serverOffsetMs;
+        const diffSec = Math.max(0, Math.ceil((expiresAtMs - now) / 1000));
+        const m = Math.floor(diffSec / 60);
+        const s = diffSec % 60;
+        return m > 0 ? `${m}分${String(s).padStart(2, '0')}秒` : `${s}秒`;
+      }
+
+      function syncItemsFromSnapshot(items, serverTimeMs) {
+        if (typeof serverTimeMs === 'number') {
+          state.serverOffsetMs = serverTimeMs - Date.now();
+        }
+        state.items = Array.isArray(items) ? items : [];
+        const alive = new Set(state.items.map((i) => i.id));
+        for (const id of Array.from(state.revealed)) {
+          if (!alive.has(id)) state.revealed.delete(id);
+        }
+        for (const id of Array.from(state.fallbackOpen)) {
+          if (!alive.has(id)) state.fallbackOpen.delete(id);
+        }
+        renderItems();
+      }
+
+      function renderItems() {
+        el.itemsCount.textContent = String(state.items.length);
+        el.itemsList.innerHTML = '';
+
+        if (state.items.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = '共有中のアイテムはありません。上のフォームから送信するとリアルタイムで表示されます。';
+          el.itemsList.appendChild(empty);
+          return;
+        }
+
+        for (const item of state.items) {
+          const card = document.createElement('article');
+          card.className = 'item-card';
+          card.dataset.id = item.id;
+
+          // Meta row
+          const meta = document.createElement('div');
+          meta.className = 'item-meta';
+
+          const tags = document.createElement('div');
+          tags.className = 'item-tags';
+
+          const senderBadge = document.createElement('span');
+          senderBadge.className = 'badge ok';
+          senderBadge.textContent = item.sender || 'LAN';
+          tags.appendChild(senderBadge);
+
+          if (item.label) {
+            const labelEl = document.createElement('span');
+            labelEl.className = 'item-label';
+            labelEl.textContent = item.label;
+            tags.appendChild(labelEl);
+          }
+
+          if (item.burn_after_read) {
+            const burnBadge = document.createElement('span');
+            burnBadge.className = 'badge warn';
+            burnBadge.textContent = '🔥 1回コピーで削除';
+            tags.appendChild(burnBadge);
+          }
+
+          if (item.is_secret) {
+            const secBadge = document.createElement('span');
+            secBadge.className = 'badge';
+            secBadge.textContent = 'シークレット';
+            tags.appendChild(secBadge);
+          }
+
+          const ttlBadge = document.createElement('span');
+          ttlBadge.className = 'badge ttl-badge';
+          ttlBadge.dataset.expiresAt = String(item.expires_at_ms);
+          ttlBadge.textContent = '残り ' + formatRemaining(item.expires_at_ms);
+
+          meta.appendChild(tags);
+          meta.appendChild(ttlBadge);
+          card.appendChild(meta);
+
+          // Body (masked or plain)
+          const isVisible = !item.is_secret || state.revealed.has(item.id);
+          const body = document.createElement('div');
+          body.className = 'item-body' + (isVisible ? '' : ' masked');
+          body.textContent = isVisible ? item.content : '••••••••••••••••';
+          card.appendChild(body);
+
+          // Actions
+          const actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'primary copy-btn';
+          copyBtn.textContent = item.burn_after_read ? 'コピー（後で自動削除）' : 'ワンタップコピー';
+          copyBtn.addEventListener('click', async () => {
+            const ok = await copyTextWithFallback(item.content);
+            if (!ok) {
+              state.fallbackOpen.add(item.id);
+              renderItems();
+              showToast('自動コピーできない環境です。下の選択欄からコピーしてください');
+              return;
+            }
+            try {
+              const res = await apiFetch(`/api/items/${encodeURIComponent(item.id)}/copied`, {
+                method: 'POST',
+              });
+              if (res.ok) {
+                const data = await res.json();
+                if (data.burned) {
+                  showToast('コピーしました（1回制限のため削除されました）');
+                } else {
+                  showToast('クリップボードにコピーしました');
+                }
+              } else {
+                showToast('クリップボードにコピーしました');
+              }
+            } catch (_) {
+              showToast('クリップボードにコピーしました');
+            }
+          });
+          actions.appendChild(copyBtn);
+
+          if (item.is_secret) {
+            const eyeBtn = document.createElement('button');
+            eyeBtn.type = 'button';
+            eyeBtn.textContent = isVisible ? '隠す' : '表示';
+            eyeBtn.addEventListener('click', () => {
+              if (state.revealed.has(item.id)) {
+                state.revealed.delete(item.id);
+              } else {
+                state.revealed.add(item.id);
+              }
+              renderItems();
+            });
+            actions.appendChild(eyeBtn);
+          }
+
+          const selectModeBtn = document.createElement('button');
+          selectModeBtn.type = 'button';
+          selectModeBtn.textContent = state.fallbackOpen.has(item.id) ? '選択欄を閉じる' : '手動選択';
+          selectModeBtn.addEventListener('click', () => {
+            if (state.fallbackOpen.has(item.id)) {
+              state.fallbackOpen.delete(item.id);
+            } else {
+              state.fallbackOpen.add(item.id);
+            }
+            renderItems();
+          });
+          actions.appendChild(selectModeBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'danger';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', async () => {
+            await apiFetch(`/api/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+          });
+          actions.appendChild(delBtn);
+
+          card.appendChild(actions);
+
+          // Manual fallback selectable field (Quest safe)
+          if (state.fallbackOpen.has(item.id)) {
+            const fb = document.createElement('div');
+            fb.className = 'fallback-box';
+            const hint = document.createElement('small');
+            hint.textContent = '下の欄をタップすると全選択されます（Quest / ブラウザのコピー機能でコピー可能）';
+            const field = document.createElement('input');
+            field.type = 'text';
+            field.readOnly = true;
+            field.className = 'fallback-input';
+            field.value = item.content;
+            field.addEventListener('focus', () => {
+              field.select();
+              field.setSelectionRange(0, field.value.length);
+            });
+            field.addEventListener('click', () => {
+              field.select();
+              field.setSelectionRange(0, field.value.length);
+            });
+            fb.appendChild(hint);
+            fb.appendChild(field);
+            card.appendChild(fb);
+          }
+
+          el.itemsList.appendChild(card);
+        }
+      }
+
+      function closeSse() {
+        if (state.reconnectTimer) {
+          clearTimeout(state.reconnectTimer);
+          state.reconnectTimer = null;
+        }
+        if (state.sse) {
+          state.sse.close();
+          state.sse = null;
+        }
+      }
+
+      function connectSse() {
+        closeSse();
+        setConnStatus('warn', 'リアルタイム接続中...');
+        const es = new EventSource('/api/events');
+        state.sse = es;
+
+        es.onopen = () => {
+          state.reconnectDelayMs = 1000;
+          setConnStatus('ok', '同期中 (LAN HTTPS)');
+        };
+
+        es.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.type === 'snapshot') {
+              syncItemsFromSnapshot(payload.items, payload.server_time_ms);
+            } else if (payload.type === 'item_added' && payload.item) {
+              if (!state.items.some((i) => i.id === payload.item.id)) {
+                state.items.unshift(payload.item);
+                renderItems();
+              }
+            } else if (payload.type === 'item_removed') {
+              state.items = state.items.filter((i) => i.id !== payload.id);
+              state.revealed.delete(payload.id);
+              state.fallbackOpen.delete(payload.id);
+              renderItems();
+            } else if (payload.type === 'cleared') {
+              state.items = [];
+              state.revealed.clear();
+              state.fallbackOpen.clear();
+              renderItems();
+            }
+          } catch (_) {
+            // Ignore malformed keepalive/event payloads
+          }
+        };
+
+        es.onerror = () => {
+          setConnStatus('danger', '再接続待機中...');
+          es.close();
+          state.sse = null;
+          const delay = state.reconnectDelayMs;
+          state.reconnectDelayMs = Math.min(delay * 2, 10000);
+          state.reconnectTimer = setTimeout(async () => {
+            try {
+              const infoRes = await fetch('/api/info', { credentials: 'same-origin' });
+              if (infoRes.ok) {
+                const info = await infoRes.json();
+                if (!info.authenticated) {
+                  await bootstrap();
+                  return;
+                }
+              }
+            } catch (_) {
+              // Retry SSE anyway
+            }
+            connectSse();
+          }, delay);
+        };
+      }
+
+      async function submitPin() {
+        const pin = el.pinInput.value.trim();
+        if (!pin) return;
+        el.authError.classList.add('hidden');
+        el.authSubmitBtn.disabled = true;
+
+        try {
+          const res = await fetch('/api/auth', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin }),
+          });
+          if (res.ok) {
+            el.pinInput.value = '';
+            await bootstrap();
+          } else {
+            const err = await res.json().catch(() => ({ error: '認証に失敗しました。' }));
+            el.authError.textContent = err.error || '認証に失敗しました。';
+            el.authError.classList.remove('hidden');
+          }
+        } catch (_) {
+          el.authError.textContent = 'サーバーに接続できませんでした。';
+          el.authError.classList.remove('hidden');
+        } finally {
+          el.authSubmitBtn.disabled = false;
+        }
+      }
+
+      async function bootstrap() {
+        closeSse();
+        try {
+          const res = await fetch('/api/info', { credentials: 'same-origin' });
+          const info = await res.json();
+          state.info = info;
+
+          // Select default TTL option if present
+          const ttlStr = String(info.default_ttl_secs || 300);
+          if (Array.from(el.ttlSelect.options).some((o) => o.value === ttlStr)) {
+            el.ttlSelect.value = ttlStr;
+          }
+
+          if (!info.authenticated) {
+            setConnStatus('warn', 'PIN 未認証');
+            el.headerActions.classList.add('hidden');
+            el.appView.classList.add('hidden');
+            el.authView.classList.remove('hidden');
+            el.pinInput.focus();
+            return;
+          }
+
+          el.authView.classList.add('hidden');
+          el.appView.classList.remove('hidden');
+          el.headerActions.classList.remove('hidden');
+
+          if (info.is_local) {
+            el.toggleConnectBtn.classList.remove('hidden');
+            el.connectPanel.classList.remove('hidden');
+            el.lanUrlText.textContent = info.lan_url || '';
+            el.pinText.textContent = info.pin || '';
+            el.qrBox.innerHTML = info.qr_svg || '';
+          } else {
+            el.toggleConnectBtn.classList.add('hidden');
+            el.connectPanel.classList.add('hidden');
+          }
+
+          connectSse();
+        } catch (_) {
+          setConnStatus('danger', '接続エラー');
+        }
+      }
+
+      // Event bindings
+      document.querySelectorAll('.keypad button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.key;
+          if (key === 'clear') {
+            el.pinInput.value = '';
+          } else if (key === 'back') {
+            el.pinInput.value = el.pinInput.value.slice(0, -1);
+          } else if (el.pinInput.value.length < 6) {
+            el.pinInput.value += key;
+          }
+        });
+      });
+
+      el.pinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitPin();
+        }
+      });
+
+      el.authSubmitBtn.addEventListener('click', submitPin);
+
+      el.toggleConnectBtn.addEventListener('click', () => {
+        el.connectPanel.classList.toggle('hidden');
+      });
+
+      el.hideConnectBtn.addEventListener('click', () => {
+        el.connectPanel.classList.add('hidden');
+      });
+
+      el.copyLanUrlBtn.addEventListener('click', async () => {
+        const url = el.lanUrlText.textContent;
+        if (!url) return;
+        const ok = await copyTextWithFallback(url);
+        showToast(ok ? 'LAN URL をコピーしました' : 'URL を手動でコピーしてください');
+      });
+
+      el.clearAllBtn.addEventListener('click', async () => {
+        if (state.items.length === 0) {
+          showToast('消去するアイテムはありません');
+          return;
+        }
+        const res = await apiFetch('/api/items', { method: 'DELETE' });
+        if (res.ok) {
+          showToast('すべてのアイテムを消去しました');
+        }
+      });
+
+      el.contentInput.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          el.sendForm.requestSubmit();
+        }
+      });
+
+      el.sendForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const content = el.contentInput.value;
+        if (!content.trim()) {
+          showToast('送信するテキストを入力してください');
+          return;
+        }
+        const res = await apiFetch('/api/items', {
+          method: 'POST',
+          body: JSON.stringify({
+            content,
+            label: el.labelInput.value.trim() || null,
+            is_secret: el.secretToggle.checked,
+            burn_after_read: el.burnToggle.checked,
+            ttl_secs: Number(el.ttlSelect.value) || undefined,
+          }),
+        });
+        if (res.ok) {
+          el.contentInput.value = '';
+          el.labelInput.value = '';
+          showToast('送信しました');
+        } else {
+          const err = await res.json().catch(() => ({ error: '送信に失敗しました' }));
+          showToast(err.error || '送信に失敗しました');
+        }
+      });
+
+      // Countdown ticker
+      setInterval(() => {
+        document.querySelectorAll('.ttl-badge').forEach((badge) => {
+          const exp = Number(badge.dataset.expiresAt);
+          if (exp) {
+            badge.textContent = '残り ' + formatRemaining(exp);
+          }
+        });
+      }, 1000);
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
