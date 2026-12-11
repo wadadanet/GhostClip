@@ -20,6 +20,7 @@ Skip typing long API keys on a VR virtual keyboard — paste on your PC and one-
 - **One-Tap Copy with 3-Tier Fallback**: Uses `navigator.clipboard.writeText()` -> `execCommand('copy')` -> selectable manual text box so copying works reliably even in Quest Browser.
 - **Burn After Reading**: Optional mode that automatically deletes an item immediately after it is copied once.
 - **Auto-Expire Timer (TTL) & Clear All**: Items expire automatically after a configurable countdown (default: 5 minutes) or immediately via "Clear All".
+- **Image, Video & File Sharing (RAM Only)**: Supports drag-and-drop, file picker, and `Ctrl+V` clipboard image paste (up to 100 MB per file / 250 MB total in RAM, evicting oldest files automatically). Images and videos preview inline with one-tap download.
 - **Real-Time SSE Sync**: Sends, burns, deletions, and expirations sync instantaneously across all connected devices.
 - **Built-in Japanese / English UI**: Automatically detects your browser language and lets you switch between English and Japanese anytime from the header.
 
@@ -116,7 +117,7 @@ Because GhostClip generates a fresh **in-memory self-signed certificate** on eve
 4. **Port Fallback**: If another app is already using `7443`, GhostClip falls back to `7444`+. Check the actual URL printed in the console.
 
 ### 4. Data Retention & Network Security
-- **Zero Persistence**: Items live strictly in RAM (limits: up to 64 KB per item, up to 100 items). Closing GhostClip permanently erases everything.
+- **Zero Persistence**: Items live strictly in RAM (limits: up to 64 KB per text item, up to 100 MB per file / 250 MB total in RAM, up to 100 items). Closing GhostClip permanently erases everything.
 - **Trusted Networks Only**: Although traffic is encrypted with HTTPS and guarded by a one-time PIN, use GhostClip on trusted private LANs rather than untrusted public Wi-Fi.
 
 ---

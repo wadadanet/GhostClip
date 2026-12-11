@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rand::RngExt;
@@ -8,16 +9,26 @@ use tokio::sync::{RwLock, broadcast};
 use uuid::Uuid;
 
 pub const MAX_ITEM_BYTES: usize = 64 * 1024;
+pub const MAX_FILE_BYTES: usize = 100 * 1024 * 1024;
+pub const MAX_TOTAL_FILE_BYTES: usize = 250 * 1024 * 1024;
 pub const MAX_ITEMS: usize = 100;
 pub const MAX_AUTH_FAILURES: u32 = 5;
 pub const AUTH_LOCKOUT_SECS: u64 = 30;
 pub const MIN_TTL_SECS: u64 = 10;
 pub const MAX_TTL_SECS: u64 = 86_400;
 
-/// メモリ上に保持されるクリップボードアイテム。
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemKind {
+    Text,
+    File,
+}
+
+/// メモリ上に保持されるクリップボードアイテム（SSE / 一覧用の軽量メタデータ）。
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct ClipItem {
     pub id: String,
+    pub kind: ItemKind,
     pub content: String,
     pub label: Option<String>,
     pub is_secret: bool,
@@ -26,6 +37,20 @@ pub struct ClipItem {
     pub created_at_ms: u64,
     pub expires_at_ms: u64,
     pub ttl_secs: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mime_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_size: Option<usize>,
+}
+
+/// メモリ上に保持されるファイルバイナリ本体（Zero Persistence）。
+#[derive(Debug, Clone)]
+pub struct StoredFile {
+    pub data: Arc<Vec<u8>>,
+    pub file_name: String,
+    pub mime_type: String,
 }
 
 /// SSE でクライアントへ配信するイベント。
@@ -72,7 +97,10 @@ pub struct AppState {
     pub local_url: String,
     pub qr_svg: String,
     pub default_ttl_secs: u64,
+    max_total_file_bytes: usize,
     items: RwLock<Vec<ClipItem>>,
+    /// ファイル本体マップ（ロック順序は常に `items` -> `files`）
+    files: RwLock<HashMap<String, StoredFile>>,
     sessions: RwLock<HashSet<String>>,
     /// IP ごとの (連続失敗回数, 最終失敗/ロック基準時刻)
     auth_failures: RwLock<HashMap<IpAddr, (u32, Instant)>>,
@@ -94,7 +122,9 @@ impl AppState {
             local_url,
             qr_svg,
             default_ttl_secs: clamp_ttl(default_ttl_secs),
+            max_total_file_bytes: MAX_TOTAL_FILE_BYTES,
             items: RwLock::new(Vec::new()),
+            files: RwLock::new(HashMap::new()),
             sessions: RwLock::new(HashSet::new()),
             auth_failures: RwLock::new(HashMap::new()),
             tx,
@@ -116,7 +146,7 @@ impl AppState {
             .collect()
     }
 
-    /// 新しいアイテムを先頭に追加し、SSE で通知する。
+    /// 新しいテキストアイテムを先頭に追加し、SSE で通知する。
     pub async fn add_item(
         &self,
         content: String,
@@ -133,17 +163,14 @@ impl AppState {
             return Err(AddItemError::TooLarge);
         }
 
-        let clean_label = label
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .map(|s| s.chars().take(80).collect::<String>());
-
+        let clean_label = sanitize_label(label);
         let effective_ttl = clamp_ttl(ttl_secs.unwrap_or(self.default_ttl_secs));
         let created_at_ms = now_ms();
         let expires_at_ms = created_at_ms.saturating_add(effective_ttl.saturating_mul(1000));
 
         let item = ClipItem {
             id: Uuid::new_v4().to_string(),
+            kind: ItemKind::Text,
             content,
             label: clean_label,
             is_secret,
@@ -152,14 +179,19 @@ impl AppState {
             created_at_ms,
             expires_at_ms,
             ttl_secs: effective_ttl,
+            file_name: None,
+            mime_type: None,
+            file_size: None,
         };
 
         let mut evicted_ids = Vec::new();
         {
             let mut items = self.items.write().await;
+            let mut files = self.files.write().await;
             items.insert(0, item.clone());
             while items.len() > MAX_ITEMS {
                 if let Some(removed) = items.pop() {
+                    files.remove(&removed.id);
                     evicted_ids.push(removed.id);
                 }
             }
@@ -176,12 +208,146 @@ impl AppState {
         Ok(item)
     }
 
+    /// 新しいファイルアイテムをメモリ上へ追加し、SSE で通知する。
+    /// 全体 RAM 上限を超える場合は最古のファイルアイテムを自動で押し出す。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn add_file_item(
+        &self,
+        data: Vec<u8>,
+        file_name: String,
+        mime_type: String,
+        label: Option<String>,
+        is_secret: bool,
+        burn_after_read: bool,
+        sender: String,
+        ttl_secs: Option<u64>,
+    ) -> Result<ClipItem, AddItemError> {
+        if data.is_empty() {
+            return Err(AddItemError::EmptyContent);
+        }
+        if data.len() > MAX_FILE_BYTES || data.len() > self.max_total_file_bytes {
+            return Err(AddItemError::TooLarge);
+        }
+
+        let clean_name = sanitize_file_name(&file_name);
+        let clean_label = sanitize_label(label);
+        let file_size = data.len();
+        let effective_ttl = clamp_ttl(ttl_secs.unwrap_or(self.default_ttl_secs));
+        let created_at_ms = now_ms();
+        let expires_at_ms = created_at_ms.saturating_add(effective_ttl.saturating_mul(1000));
+        let id = Uuid::new_v4().to_string();
+
+        let item = ClipItem {
+            id: id.clone(),
+            kind: ItemKind::File,
+            content: String::new(),
+            label: clean_label,
+            is_secret,
+            burn_after_read,
+            sender,
+            created_at_ms,
+            expires_at_ms,
+            ttl_secs: effective_ttl,
+            file_name: Some(clean_name.clone()),
+            mime_type: Some(mime_type.clone()),
+            file_size: Some(file_size),
+        };
+
+        let stored = StoredFile {
+            data: Arc::new(data),
+            file_name: clean_name,
+            mime_type,
+        };
+
+        let mut evicted_ids = Vec::new();
+        {
+            let mut items = self.items.write().await;
+            let mut files = self.files.write().await;
+
+            // 合計 RAM 上限を超えないよう最古のファイルから押し出す
+            let mut current_total: usize = files.values().map(|f| f.data.len()).sum();
+            while current_total.saturating_add(file_size) > self.max_total_file_bytes {
+                if let Some(pos) = items.iter().rposition(|i| i.kind == ItemKind::File) {
+                    let removed = items.remove(pos);
+                    if let Some(removed_file) = files.remove(&removed.id) {
+                        current_total = current_total.saturating_sub(removed_file.data.len());
+                    }
+                    evicted_ids.push(removed.id);
+                } else {
+                    break;
+                }
+            }
+
+            files.insert(id, stored);
+            items.insert(0, item.clone());
+
+            while items.len() > MAX_ITEMS {
+                if let Some(removed) = items.pop() {
+                    files.remove(&removed.id);
+                    evicted_ids.push(removed.id);
+                }
+            }
+        }
+
+        let _ = self.tx.send(SseEvent::ItemAdded { item: item.clone() });
+        for evicted in evicted_ids {
+            let _ = self.tx.send(SseEvent::ItemRemoved {
+                id: evicted,
+                reason: "expired".to_string(),
+            });
+        }
+
+        Ok(item)
+    }
+
+    /// 指定 ID のファイルを取得する。
+    /// `consume_if_burn == true`（ダウンロード時）かつ `burn_after_read == true` の場合は
+    /// 取得と同時にメモリから削除し SSE `burned` を配信する。
+    pub async fn get_file(&self, id: &str, consume_if_burn: bool) -> Option<(StoredFile, bool)> {
+        let now = now_ms();
+        let (result, expired_removed, burned_id) = {
+            let mut items = self.items.write().await;
+            let mut files = self.files.write().await;
+
+            let pos = items.iter().position(|item| item.id == id)?;
+            if items[pos].expires_at_ms <= now {
+                let removed = items.remove(pos);
+                files.remove(&removed.id);
+                (None, Some(removed.id), None)
+            } else if consume_if_burn && items[pos].burn_after_read {
+                let removed = items.remove(pos);
+                let file = files.remove(&removed.id)?;
+                (Some((file, true)), None, Some(removed.id))
+            } else {
+                let file = files.get(id)?.clone();
+                (Some((file, false)), None, None)
+            }
+        };
+
+        if let Some(exp_id) = expired_removed {
+            let _ = self.tx.send(SseEvent::ItemRemoved {
+                id: exp_id,
+                reason: "expired".to_string(),
+            });
+        }
+        if let Some(b_id) = burned_id {
+            let _ = self.tx.send(SseEvent::ItemRemoved {
+                id: b_id,
+                reason: "burned".to_string(),
+            });
+        }
+
+        result
+    }
+
     /// 指定 ID のアイテムを削除する。存在した場合は `true` を返す。
     pub async fn remove_item(&self, id: &str) -> bool {
         let removed = {
             let mut items = self.items.write().await;
+            let mut files = self.files.write().await;
             if let Some(pos) = items.iter().position(|item| item.id == id) {
                 items.remove(pos);
+                files.remove(id);
                 true
             } else {
                 false
@@ -203,13 +369,16 @@ impl AppState {
         let now = now_ms();
         let outcome = {
             let mut items = self.items.write().await;
+            let mut files = self.files.write().await;
             if let Some(pos) = items.iter().position(|item| item.id == id) {
                 if items[pos].expires_at_ms <= now {
                     items.remove(pos);
+                    files.remove(id);
                     return CopiedOutcome::NotFound;
                 }
                 if items[pos].burn_after_read {
                     items.remove(pos);
+                    files.remove(id);
                     CopiedOutcome::Burned
                 } else {
                     CopiedOutcome::Kept
@@ -229,11 +398,13 @@ impl AppState {
         outcome
     }
 
-    /// すべてのアイテムを即時消去する。
+    /// すべてのアイテムおよびファイルバイナリを即時消去する。
     pub async fn clear_all(&self) {
         {
             let mut items = self.items.write().await;
+            let mut files = self.files.write().await;
             items.clear();
+            files.clear();
         }
         let _ = self.tx.send(SseEvent::Cleared);
     }
@@ -247,10 +418,12 @@ impl AppState {
         let mut expired_ids = Vec::new();
         {
             let mut items = self.items.write().await;
+            let mut files = self.files.write().await;
             let mut idx = 0;
             while idx < items.len() {
                 if items[idx].expires_at_ms <= now {
                     let removed = items.remove(idx);
+                    files.remove(&removed.id);
                     expired_ids.push(removed.id);
                 } else {
                     idx += 1;
@@ -363,6 +536,31 @@ fn clamp_ttl(ttl_secs: u64) -> u64 {
     ttl_secs.clamp(MIN_TTL_SECS, MAX_TTL_SECS)
 }
 
+fn sanitize_label(label: Option<String>) -> Option<String> {
+    label
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(80).collect::<String>())
+}
+
+pub fn sanitize_file_name(raw: &str) -> String {
+    let base = raw
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .trim();
+    let cleaned: String = base
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, '"' | '<' | '>' | '|' | ':' | '*' | '?'))
+        .take(120)
+        .collect();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        "file.bin".to_string()
+    } else {
+        cleaned
+    }
+}
+
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -382,8 +580,8 @@ mod tests {
     fn test_state() -> AppState {
         AppState::new(
             "123456".to_string(),
-            "https://192.168.1.10:8443".to_string(),
-            "https://127.0.0.1:8443".to_string(),
+            "https://192.168.1.10:7443".to_string(),
+            "https://127.0.0.1:7443".to_string(),
             "<svg></svg>".to_string(),
             300,
         )
@@ -405,6 +603,13 @@ mod tests {
         let mapped = IpAddr::V6(Ipv4Addr::LOCALHOST.to_ipv6_mapped());
         assert!(is_local_ip(mapped));
         assert!(!is_local_ip(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20))));
+    }
+
+    #[test]
+    fn file_name_sanitization_strips_paths_and_controls() {
+        assert_eq!(sanitize_file_name("../../evil/photo.png"), "photo.png");
+        assert_eq!(sanitize_file_name(r"C:\Users\me\clip.mp4"), "clip.mp4");
+        assert_eq!(sanitize_file_name("   "), "file.bin");
     }
 
     #[tokio::test]
@@ -453,6 +658,55 @@ mod tests {
             }
             other => panic!("unexpected event: {:?}", other),
         }
+    }
+
+    #[tokio::test]
+    async fn file_storage_eviction_and_burn_on_download() {
+        let mut state = test_state();
+        state.max_total_file_bytes = 10;
+
+        let first = state
+            .add_file_item(
+                vec![1, 2, 3, 4, 5, 6],
+                "first.png".to_string(),
+                "image/png".to_string(),
+                None,
+                false,
+                false,
+                "PC".to_string(),
+                None,
+            )
+            .await
+            .expect("1件目追加成功");
+
+        // 合計 12 > 10 のため first が押し出される
+        let second = state
+            .add_file_item(
+                vec![7, 8, 9, 10, 11, 12],
+                "second.mp4".to_string(),
+                "video/mp4".to_string(),
+                Some("clip".to_string()),
+                false,
+                true,
+                "LAN".to_string(),
+                None,
+            )
+            .await
+            .expect("2件目追加成功");
+
+        assert!(state.get_file(&first.id, false).await.is_none());
+
+        // プレビュー取得（consume_if_burn = false）では消えない
+        let (preview, burned) = state.get_file(&second.id, false).await.expect("プレビュー取得可");
+        assert!(!burned);
+        assert_eq!(preview.data.as_slice(), &[7, 8, 9, 10, 11, 12]);
+
+        // ダウンロード取得（consume_if_burn = true）で Burn 削除される
+        let (dl, burned) = state.get_file(&second.id, true).await.expect("ダウンロード取得可");
+        assert!(burned);
+        assert_eq!(dl.file_name, "second.mp4");
+        assert!(state.get_file(&second.id, false).await.is_none());
+        assert!(state.list_items().await.is_empty());
     }
 
     #[tokio::test]

@@ -539,6 +539,156 @@
       max-width: 92vw;
       text-align: center;
     }
+
+    a.btn-link {
+      text-decoration: none;
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--text);
+      min-height: var(--tap-min);
+      padding: 10px 16px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    a.btn-link.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    a.btn-link.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .drop-zone {
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      background: rgba(11, 15, 23, 0.55);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.12);
+    }
+
+    .drop-hint {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .file-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--accent);
+    }
+
+    .file-chip-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .file-chip-thumb {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    .file-chip-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .file-chip-name {
+      font-weight: 600;
+      font-size: 0.92rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-chip-size {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .upload-progress {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .upload-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.12s linear;
+    }
+
+    .media-preview {
+      background: #05070c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .media-preview img,
+    .media-preview video {
+      max-width: 100%;
+      max-height: 360px;
+      display: block;
+    }
+
+    .file-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 0.92rem;
+    }
+
+    .file-box.masked {
+      color: var(--muted);
+      font-family: inherit;
+    }
   </style>
 </head>
 <body>
@@ -627,12 +777,33 @@
       <!-- Composer -->
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title" data-i18n="composerTitle">テキスト / シークレットを送信</h2>
+          <h2 class="card-title" data-i18n="composerTitle">テキスト / 画像 / 動画を送信</h2>
           <span class="badge" data-i18n="ctrlEnterHint">Ctrl + Enter で送信</span>
         </div>
         <form id="send-form" class="form-grid">
           <input id="label-input" type="text" maxlength="80" data-i18n-placeholder="labelPlaceholder" placeholder="ラベル（任意：例 YouTube API Key / パスワード）">
           <textarea id="content-input" data-i18n-placeholder="contentPlaceholder" placeholder="ここにテキスト、URL、API Key などを貼り付け..."></textarea>
+
+          <!-- File drop / pick area -->
+          <div id="drop-zone" class="drop-zone">
+            <span class="drop-hint" data-i18n="dropHint">画像・動画・ファイルをドロップ、Ctrl+V で画像貼付（最大 100 MB / RAM 完結）</span>
+            <input id="file-input" type="file" class="hidden">
+            <button id="pick-file-btn" type="button" class="small" data-i18n="btnPickFile">ファイルを選択</button>
+          </div>
+          <div id="file-chip" class="file-chip hidden">
+            <div class="file-chip-info">
+              <img id="file-chip-thumb" class="file-chip-thumb hidden" alt="">
+              <div class="file-chip-text">
+                <span id="file-chip-name" class="file-chip-name"></span>
+                <span id="file-chip-size" class="file-chip-size"></span>
+              </div>
+            </div>
+            <button id="clear-file-btn" type="button" class="small danger" data-i18n="btnRemoveFile">解除</button>
+          </div>
+          <div id="upload-progress" class="upload-progress hidden" aria-hidden="true">
+            <div id="upload-progress-bar" class="upload-progress-bar"></div>
+          </div>
+
           <div class="form-row">
             <div class="toggles">
               <label class="toggle-pill">
@@ -641,7 +812,7 @@
               </label>
               <label class="toggle-pill">
                 <input id="burn-toggle" type="checkbox">
-                <span data-i18n="toggleBurn">1回コピー後に自動削除</span>
+                <span data-i18n="toggleBurn">1回コピー/保存後に自動削除</span>
               </label>
               <div class="ttl-wrap">
                 <span class="kv-label" data-i18n="ttlLabel">自動消去</span>
@@ -695,12 +866,15 @@
           btnCopyUrl: 'URL をコピー',
           qrAria: 'LAN URL QR コード',
           questTip: 'Quest ブラウザで初回アクセス時は自己署名証明書の警告が表示されます。「詳細設定」→「安全ではありませんがアクセスする」で進んだあと、上の PIN を入力してください。',
-          composerTitle: 'テキスト / シークレットを送信',
+          composerTitle: 'テキスト / 画像 / 動画を送信',
           ctrlEnterHint: 'Ctrl + Enter で送信',
-          labelPlaceholder: 'ラベル（任意：例 YouTube API Key / パスワード）',
+          labelPlaceholder: 'ラベル（任意：例 YouTube API Key / スクショ）',
           contentPlaceholder: 'ここにテキスト、URL、API Key などを貼り付け...',
+          dropHint: '画像・動画・ファイルをドロップ、Ctrl+V で画像貼付（最大 100 MB / RAM 完結）',
+          btnPickFile: 'ファイルを選択',
+          btnRemoveFile: '解除',
           toggleSecret: '伏せ字にする',
-          toggleBurn: '1回コピー後に自動削除',
+          toggleBurn: '1回コピー/保存後に自動削除',
           ttlLabel: '自動消去',
           ttlAria: '自動消去タイマー',
           ttl1m: '1分',
@@ -708,27 +882,38 @@
           ttl15m: '15分',
           ttl30m: '30分',
           btnSend: '送信する',
+          btnUploading: (pct) => `送信中 ${pct}%...`,
           itemsTitle: '共有アイテム',
-          itemsSub: 'コピー後は自動でカウントダウン消去されます',
+          itemsSub: 'コピー・保存後は自動でカウントダウン消去されます',
           emptyItems: '共有中のアイテムはありません。上のフォームから送信するとリアルタイムで表示されます。',
-          badgeBurn: '🔥 1回コピーで削除',
+          badgeBurn: '🔥 1回で削除',
           badgeSecret: 'シークレット',
+          badgeImage: '画像',
+          badgeVideo: '動画',
+          badgeFile: 'ファイル',
           btnCopyBurn: 'コピー（後で自動削除）',
           btnCopy: 'ワンタップコピー',
+          btnDownloadBurn: '保存（後で自動削除）',
+          btnDownload: 'ダウンロード / 保存',
+          btnCopyImage: '画像をコピー',
           btnHide: '隠す',
           btnShow: '表示',
           btnCloseSelect: '選択欄を閉じる',
           btnManualSelect: '手動選択',
           btnDelete: '削除',
+          secretFileMasked: 'シークレットファイル（「表示」を押してプレビュー / 「保存」でダウンロード）',
           fallbackHint: '下の欄をタップすると全選択されます（Quest / ブラウザのコピー機能でコピー可能）',
           toastCopyFallback: '自動コピーできない環境です。下の選択欄からコピーしてください',
           toastCopiedBurned: 'コピーしました（1回制限のため削除されました）',
           toastCopied: 'クリップボードにコピーしました',
+          toastImageCopied: '画像をクリップボードにコピーしました',
+          toastImageCopyFailed: 'この環境では画像コピーに非対応です。「保存」をご利用ください',
+          toastImagePasted: 'クリップボードの画像を添付しました',
           toastUrlCopied: 'LAN URL をコピーしました',
           toastUrlCopyManual: 'URL を手動でコピーしてください',
           toastNoItemsToClear: '消去するアイテムはありません',
           toastCleared: 'すべてのアイテムを消去しました',
-          toastEnterText: '送信するテキストを入力してください',
+          toastEnterText: '送信するテキストまたはファイルを選択してください',
           toastSent: '送信しました',
           toastSendFailed: '送信に失敗しました',
           errAuthFailed: '認証に失敗しました。',
@@ -738,6 +923,8 @@
           errUnauthorized: '認証が必要です。PIN を入力してください。',
           errEmptyContent: '空のテキストは送信できません。',
           errTooLarge: 'テキストサイズの上限（64 KB）を超えています。',
+          errFileMissing: 'ファイルが選択されていません。',
+          errFileTooLarge: 'ファイルサイズの上限（100 MB）を超えています。',
           formatRemaining: (m, s) => (m > 0 ? `残り ${m}分${String(s).padStart(2, '0')}秒` : `残り ${s}秒`),
         },
         en: {
@@ -763,12 +950,15 @@
           btnCopyUrl: 'Copy URL',
           qrAria: 'LAN URL QR code',
           questTip: 'On first visit in Quest browser, a self-signed certificate warning appears. Click "Advanced" -> "Proceed" and then enter the PIN above.',
-          composerTitle: 'Send Text / Secret',
+          composerTitle: 'Send Text / Image / Video',
           ctrlEnterHint: 'Ctrl + Enter to send',
-          labelPlaceholder: 'Label (optional: e.g. YouTube API Key / Password)',
+          labelPlaceholder: 'Label (optional: e.g. API Key / Screenshot)',
           contentPlaceholder: 'Paste text, URL, API Key, etc. here...',
+          dropHint: 'Drop image/video/file here, or press Ctrl+V to paste an image (max 100 MB, RAM only)',
+          btnPickFile: 'Choose File',
+          btnRemoveFile: 'Clear',
           toggleSecret: 'Mask as secret',
-          toggleBurn: 'Burn after 1 copy',
+          toggleBurn: 'Burn after 1 copy/save',
           ttlLabel: 'Auto-expire',
           ttlAria: 'Auto-expire timer',
           ttl1m: '1 min',
@@ -776,27 +966,38 @@
           ttl15m: '15 min',
           ttl30m: '30 min',
           btnSend: 'Send',
+          btnUploading: (pct) => `Uploading ${pct}%...`,
           itemsTitle: 'Shared Items',
           itemsSub: 'Items expire automatically after the countdown',
-          emptyItems: 'No shared items yet. Send text above to sync in real time.',
+          emptyItems: 'No shared items yet. Send text or a file above to sync in real time.',
           badgeBurn: '🔥 Burn after read',
           badgeSecret: 'Secret',
+          badgeImage: 'Image',
+          badgeVideo: 'Video',
+          badgeFile: 'File',
           btnCopyBurn: 'Copy (Burn after read)',
           btnCopy: 'One-Tap Copy',
+          btnDownloadBurn: 'Download (Burn after read)',
+          btnDownload: 'Download / Save',
+          btnCopyImage: 'Copy Image',
           btnHide: 'Hide',
           btnShow: 'Show',
           btnCloseSelect: 'Close Box',
           btnManualSelect: 'Select Box',
           btnDelete: 'Delete',
+          secretFileMasked: 'Secret file (click "Show" to preview or "Download" to save)',
           fallbackHint: 'Tap the box below to select all (use browser / Quest copy menu).',
           toastCopyFallback: 'Auto-copy unavailable here. Copy from the box below.',
           toastCopiedBurned: 'Copied (burned after reading)',
           toastCopied: 'Copied to clipboard',
+          toastImageCopied: 'Image copied to clipboard',
+          toastImageCopyFailed: 'Image clipboard copy is not supported here. Use Download instead.',
+          toastImagePasted: 'Attached image from clipboard',
           toastUrlCopied: 'LAN URL copied',
           toastUrlCopyManual: 'Please copy the URL manually',
           toastNoItemsToClear: 'No items to clear',
           toastCleared: 'Cleared all items',
-          toastEnterText: 'Enter text to send',
+          toastEnterText: 'Enter text or choose a file to send',
           toastSent: 'Sent',
           toastSendFailed: 'Failed to send',
           errAuthFailed: 'Authentication failed.',
@@ -806,6 +1007,8 @@
           errUnauthorized: 'Authentication required. Please enter the PIN.',
           errEmptyContent: 'Cannot send empty text.',
           errTooLarge: 'Text exceeds the 64 KB limit.',
+          errFileMissing: 'No file selected.',
+          errFileTooLarge: 'File exceeds the 100 MB limit.',
           formatRemaining: (m, s) => (m > 0 ? `${m}m ${String(s).padStart(2, '0')}s left` : `${s}s left`),
         },
       };
@@ -824,6 +1027,10 @@
         connStatusKind: '',
         connStatusKey: 'connChecking',
         info: null,
+        maxFileBytes: 100 * 1024 * 1024,
+        selectedFile: null,
+        selectedFileThumbUrl: null,
+        uploading: false,
         items: [],
         revealed: new Set(),
         fallbackOpen: new Set(),
@@ -844,8 +1051,24 @@
           if (err.code === 'unauthorized') return t('errUnauthorized');
           if (err.code === 'empty_content') return t('errEmptyContent');
           if (err.code === 'too_large') return t('errTooLarge');
+          if (err.code === 'file_missing') return t('errFileMissing');
+          if (err.code === 'file_too_large') return t('errFileTooLarge');
         }
         return t(fallbackKey);
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function isPreviewableImage(mime) {
+        return ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(mime || '');
+      }
+
+      function isPreviewableVideo(mime) {
+        return ['video/mp4', 'video/webm', 'video/quicktime'].includes(mime || '');
       }
 
       const el = {
@@ -867,8 +1090,19 @@
         pinText: document.getElementById('pin-text'),
         qrBox: document.getElementById('qr-box'),
         sendForm: document.getElementById('send-form'),
+        sendBtn: document.getElementById('send-btn'),
         labelInput: document.getElementById('label-input'),
         contentInput: document.getElementById('content-input'),
+        dropZone: document.getElementById('drop-zone'),
+        fileInput: document.getElementById('file-input'),
+        pickFileBtn: document.getElementById('pick-file-btn'),
+        fileChip: document.getElementById('file-chip'),
+        fileChipThumb: document.getElementById('file-chip-thumb'),
+        fileChipName: document.getElementById('file-chip-name'),
+        fileChipSize: document.getElementById('file-chip-size'),
+        clearFileBtn: document.getElementById('clear-file-btn'),
+        uploadProgress: document.getElementById('upload-progress'),
+        uploadProgressBar: document.getElementById('upload-progress-bar'),
         secretToggle: document.getElementById('secret-toggle'),
         burnToggle: document.getElementById('burn-toggle'),
         ttlSelect: document.getElementById('ttl-select'),
@@ -876,6 +1110,64 @@
         itemsList: document.getElementById('items-list'),
         toast: document.getElementById('toast'),
       };
+
+      function setSelectedFile(file) {
+        if (state.selectedFileThumbUrl) {
+          URL.revokeObjectURL(state.selectedFileThumbUrl);
+          state.selectedFileThumbUrl = null;
+        }
+        if (!file) {
+          state.selectedFile = null;
+          el.fileInput.value = '';
+          el.fileChip.classList.add('hidden');
+          el.fileChipThumb.classList.add('hidden');
+          el.fileChipThumb.removeAttribute('src');
+          return;
+        }
+        if (file.size > state.maxFileBytes) {
+          showToast(t('errFileTooLarge'));
+          el.fileInput.value = '';
+          return;
+        }
+        state.selectedFile = file;
+        el.fileChipName.textContent = file.name || 'file.bin';
+        el.fileChipSize.textContent = formatBytes(file.size);
+        if (isPreviewableImage(file.type)) {
+          state.selectedFileThumbUrl = URL.createObjectURL(file);
+          el.fileChipThumb.src = state.selectedFileThumbUrl;
+          el.fileChipThumb.classList.remove('hidden');
+        } else {
+          el.fileChipThumb.classList.add('hidden');
+          el.fileChipThumb.removeAttribute('src');
+        }
+        el.fileChip.classList.remove('hidden');
+      }
+
+      async function copyImageFromUrl(url) {
+        if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof window.ClipboardItem === 'undefined') {
+          return false;
+        }
+        try {
+          const res = await fetch(url, { credentials: 'same-origin' });
+          if (!res.ok) return false;
+          const blob = await res.blob();
+          let pngBlob = blob;
+          if (blob.type !== 'image/png') {
+            const bitmap = await createImageBitmap(blob);
+            const canvas = document.createElement('canvas');
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(bitmap, 0, 0);
+            pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+          }
+          if (!pngBlob) return false;
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
 
       function applyTranslations() {
         document.documentElement.lang = state.lang;
@@ -1018,11 +1310,37 @@
           senderBadge.textContent = item.sender || 'LAN';
           tags.appendChild(senderBadge);
 
+          const isFile = item.kind === 'file';
+          if (isFile) {
+            const typeBadge = document.createElement('span');
+            typeBadge.className = 'badge';
+            if (isPreviewableImage(item.mime_type)) {
+              typeBadge.textContent = t('badgeImage');
+            } else if (isPreviewableVideo(item.mime_type)) {
+              typeBadge.textContent = t('badgeVideo');
+            } else {
+              typeBadge.textContent = t('badgeFile');
+            }
+            tags.appendChild(typeBadge);
+
+            if (typeof item.file_size === 'number') {
+              const sizeBadge = document.createElement('span');
+              sizeBadge.className = 'badge';
+              sizeBadge.textContent = formatBytes(item.file_size);
+              tags.appendChild(sizeBadge);
+            }
+          }
+
           if (item.label) {
             const labelEl = document.createElement('span');
             labelEl.className = 'item-label';
             labelEl.textContent = item.label;
             tags.appendChild(labelEl);
+          } else if (isFile && item.file_name) {
+            const nameEl = document.createElement('span');
+            nameEl.className = 'item-label';
+            nameEl.textContent = item.file_name;
+            tags.appendChild(nameEl);
           }
 
           if (item.burn_after_read) {
@@ -1048,17 +1366,107 @@
           meta.appendChild(ttlBadge);
           card.appendChild(meta);
 
-          // Body (masked or plain)
           const isVisible = !item.is_secret || state.revealed.has(item.id);
+          const actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          if (isFile) {
+            const fileUrl = `/api/files/${encodeURIComponent(item.id)}`;
+            const dlUrl = `${fileUrl}?download=1`;
+            const isImg = isPreviewableImage(item.mime_type);
+            const isVid = isPreviewableVideo(item.mime_type);
+
+            if (!isVisible) {
+              const maskedBox = document.createElement('div');
+              maskedBox.className = 'file-box masked';
+              maskedBox.textContent = t('secretFileMasked');
+              card.appendChild(maskedBox);
+            } else if (isImg) {
+              const wrap = document.createElement('div');
+              wrap.className = 'media-preview';
+              const img = document.createElement('img');
+              img.src = fileUrl;
+              img.alt = item.file_name || 'image';
+              img.loading = 'lazy';
+              wrap.appendChild(img);
+              card.appendChild(wrap);
+            } else if (isVid) {
+              const wrap = document.createElement('div');
+              wrap.className = 'media-preview';
+              const video = document.createElement('video');
+              video.src = fileUrl;
+              video.controls = true;
+              video.playsInline = true;
+              video.preload = 'metadata';
+              wrap.appendChild(video);
+              card.appendChild(wrap);
+            } else {
+              const box = document.createElement('div');
+              box.className = 'file-box';
+              const nameSpan = document.createElement('span');
+              nameSpan.textContent = item.file_name || 'file.bin';
+              const metaSpan = document.createElement('span');
+              metaSpan.style.color = 'var(--muted)';
+              metaSpan.textContent = `${item.mime_type || 'application/octet-stream'} (${formatBytes(item.file_size || 0)})`;
+              box.appendChild(nameSpan);
+              box.appendChild(metaSpan);
+              card.appendChild(box);
+            }
+
+            const dlLink = document.createElement('a');
+            dlLink.className = 'btn-link primary copy-btn';
+            dlLink.href = dlUrl;
+            dlLink.setAttribute('download', item.file_name || 'file.bin');
+            dlLink.textContent = item.burn_after_read ? t('btnDownloadBurn') : t('btnDownload');
+            actions.appendChild(dlLink);
+
+            if (isImg && !item.burn_after_read && navigator.clipboard && typeof window.ClipboardItem !== 'undefined') {
+              const copyImgBtn = document.createElement('button');
+              copyImgBtn.type = 'button';
+              copyImgBtn.textContent = t('btnCopyImage');
+              copyImgBtn.addEventListener('click', async () => {
+                const ok = await copyImageFromUrl(fileUrl);
+                showToast(ok ? t('toastImageCopied') : t('toastImageCopyFailed'));
+              });
+              actions.appendChild(copyImgBtn);
+            }
+
+            if (item.is_secret) {
+              const eyeBtn = document.createElement('button');
+              eyeBtn.type = 'button';
+              eyeBtn.textContent = isVisible ? t('btnHide') : t('btnShow');
+              eyeBtn.addEventListener('click', () => {
+                if (state.revealed.has(item.id)) {
+                  state.revealed.delete(item.id);
+                } else {
+                  state.revealed.add(item.id);
+                }
+                renderItems();
+              });
+              actions.appendChild(eyeBtn);
+            }
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'danger';
+            delBtn.textContent = t('btnDelete');
+            delBtn.addEventListener('click', async () => {
+              await apiFetch(`/api/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+            });
+            actions.appendChild(delBtn);
+
+            card.appendChild(actions);
+            el.itemsList.appendChild(card);
+            continue;
+          }
+
+          // Text item body (masked or plain)
           const body = document.createElement('div');
           body.className = 'item-body' + (isVisible ? '' : ' masked');
           body.textContent = isVisible ? item.content : '••••••••••••••••';
           card.appendChild(body);
 
-          // Actions
-          const actions = document.createElement('div');
-          actions.className = 'item-actions';
-
+          // Text item actions
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
           copyBtn.className = 'primary copy-btn';
@@ -1265,6 +1673,9 @@
           const res = await fetch('/api/info', { credentials: 'same-origin' });
           const info = await res.json();
           state.info = info;
+          if (typeof info.max_file_bytes === 'number') {
+            state.maxFileBytes = info.max_file_bytes;
+          }
 
           // Select default TTL option if present
           const ttlStr = String(info.default_ttl_secs || 300);
@@ -1366,8 +1777,128 @@
         }
       });
 
+      function uploadSelectedFile(file) {
+        return new Promise((resolve) => {
+          const fd = new FormData();
+          fd.append('file', file, file.name || 'file.bin');
+          const lbl = el.labelInput.value.trim();
+          if (lbl) fd.append('label', lbl);
+          fd.append('is_secret', el.secretToggle.checked ? 'true' : 'false');
+          fd.append('burn_after_read', el.burnToggle.checked ? 'true' : 'false');
+          if (el.ttlSelect.value) fd.append('ttl_secs', el.ttlSelect.value);
+
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', '/api/files');
+          xhr.withCredentials = true;
+
+          state.uploading = true;
+          el.sendBtn.disabled = true;
+          el.uploadProgress.classList.remove('hidden');
+          el.uploadProgressBar.style.width = '0%';
+
+          xhr.upload.onprogress = (ev) => {
+            if (ev.lengthComputable && ev.total > 0) {
+              const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+              el.uploadProgressBar.style.width = `${pct}%`;
+              el.sendBtn.textContent = t('btnUploading')(pct);
+            }
+          };
+
+          const finish = () => {
+            state.uploading = false;
+            el.sendBtn.disabled = false;
+            el.sendBtn.textContent = t('btnSend');
+            el.uploadProgress.classList.add('hidden');
+            el.uploadProgressBar.style.width = '0%';
+          };
+
+          xhr.onload = async () => {
+            finish();
+            if (xhr.status === 401) {
+              await bootstrap();
+              resolve(false);
+              return;
+            }
+            if (xhr.status >= 200 && xhr.status < 300) {
+              setSelectedFile(null);
+              el.labelInput.value = '';
+              showToast(t('toastSent'));
+              resolve(true);
+            } else {
+              let err = null;
+              try { err = JSON.parse(xhr.responseText); } catch (_) {}
+              showToast(resolveApiError(err, 'toastSendFailed'));
+              resolve(false);
+            }
+          };
+
+          xhr.onerror = () => {
+            finish();
+            showToast(t('toastSendFailed'));
+            resolve(false);
+          };
+
+          xhr.send(fd);
+        });
+      }
+
+      el.pickFileBtn.addEventListener('click', () => {
+        el.fileInput.click();
+      });
+
+      el.fileInput.addEventListener('change', () => {
+        if (el.fileInput.files && el.fileInput.files.length > 0) {
+          setSelectedFile(el.fileInput.files[0]);
+        }
+      });
+
+      el.clearFileBtn.addEventListener('click', () => {
+        setSelectedFile(null);
+      });
+
+      el.dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.dropZone.classList.add('drag-over');
+      });
+
+      el.dropZone.addEventListener('dragleave', () => {
+        el.dropZone.classList.remove('drag-over');
+      });
+
+      el.dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.dropZone.classList.remove('drag-over');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          setSelectedFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      document.addEventListener('paste', (e) => {
+        if (!state.info || !state.info.authenticated) return;
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.kind === 'file') {
+            const file = item.getAsFile();
+            if (file) {
+              e.preventDefault();
+              setSelectedFile(file);
+              showToast(t('toastImagePasted'));
+              return;
+            }
+          }
+        }
+      });
+
       el.sendForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (state.uploading) return;
+
+        if (state.selectedFile) {
+          await uploadSelectedFile(state.selectedFile);
+          return;
+        }
+
         const content = el.contentInput.value;
         if (!content.trim()) {
           showToast(t('toastEnterText'));
