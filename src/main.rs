@@ -25,19 +25,19 @@ const FALLBACK_PORT_END: u16 = 7453;
     about = "LAN-only zero-persistence HTTPS clipboard sharing for PC & Meta Quest"
 )]
 struct Cli {
-    /// 待ち受けポート（未指定時は 7443 を試し、使用中なら 7444..=7453 にフォールバック）
+    /// Listen port (defaults to 7443; falls back to 7444..=7453 if busy)
     #[arg(short, long)]
     port: Option<u16>,
 
-    /// 共有アイテムのデフォルト自動消去時間（秒）
+    /// Default auto-expire TTL for shared items in seconds
     #[arg(long, default_value_t = 300)]
     ttl: u64,
 
-    /// ワンタイム PIN の桁数（4〜6）
+    /// Length of the generated one-time PIN (4-6)
     #[arg(long, default_value_t = 6)]
     pin_length: usize,
 
-    /// 起動時に PC のブラウザを自動で開かない
+    /// Do not automatically open the PC browser on startup
     #[arg(long)]
     no_open: bool,
 }
@@ -57,7 +57,7 @@ async fn main() {
     let (listener, port) = match bind_listener(cli.port) {
         Ok(res) => res,
         Err(err) => {
-            eprintln!("ポートのバインドに失敗しました: {err}");
+            eprintln!("Failed to bind port: {err}");
             std::process::exit(1);
         }
     };
@@ -72,7 +72,7 @@ async fn main() {
     let cert = match generate_self_signed_cert(lan_ip) {
         Ok(c) => c,
         Err(err) => {
-            eprintln!("自己署名証明書の生成に失敗しました: {err}");
+            eprintln!("Failed to generate self-signed certificate: {err}");
             std::process::exit(1);
         }
     };
@@ -80,7 +80,7 @@ async fn main() {
     let tls_config = match RustlsConfig::from_pem(cert.cert_pem, cert.key_pem).await {
         Ok(cfg) => cfg,
         Err(err) => {
-            eprintln!("TLS 設定の初期化に失敗しました: {err}");
+            eprintln!("Failed to initialize TLS configuration: {err}");
             std::process::exit(1);
         }
     };
@@ -108,10 +108,10 @@ async fn main() {
         }
     });
 
-    // PC ブラウザを自動起動
+    // Auto-open local browser on PC
     if !cli.no_open {
         if let Err(err) = open::that_detached(&local_url) {
-            eprintln!("ブラウザの自動起動をスキップしました ({err})。手動で {local_url} を開いてください。");
+            eprintln!("Skipped auto-opening browser ({err}). Open {local_url} manually.");
         }
     }
 
@@ -119,19 +119,19 @@ async fn main() {
     let shutdown_handle = handle.clone();
     tokio::spawn(async move {
         if tokio::signal::ctrl_c().await.is_ok() {
-            println!("\n終了シグナルを受信しました。メモリ上のデータを破棄して終了します...");
+            println!("\nShutting down... wiping all in-memory data.");
             shutdown_handle.graceful_shutdown(Some(Duration::from_secs(2)));
         }
     });
 
     let app = create_router(state);
     if let Err(err) = axum_server::from_tcp_rustls(listener, tls_config)
-        .expect("有効な TCP リスナーであること")
+        .expect("TCP listener should be valid")
         .handle(handle)
         .serve(app.into_make_service_with_connect_info::<SocketAddr>())
         .await
     {
-        eprintln!("HTTPS サーバーエラー: {err}");
+        eprintln!("HTTPS server error: {err}");
         std::process::exit(1);
     }
 }
@@ -161,7 +161,7 @@ fn bind_listener(requested_port: Option<u16>) -> std::io::Result<(TcpListener, u
     Err(last_err.unwrap_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::AddrInUse,
-            "利用できるポートが見つかりませんでした",
+            "no available port found",
         )
     }))
 }
@@ -198,22 +198,22 @@ fn render_qr(url: &str) -> (String, String) {
 
 fn print_banner(local_url: &str, lan_url: &str, pin: &str, qr_terminal: &str, ttl_secs: u64) {
     println!("============================================================");
-    println!("  GhostClip — LAN Ephemeral Clipboard (Zero Persistence)");
+    println!("  GhostClip - LAN Ephemeral Clipboard (Zero Persistence)");
     println!("============================================================");
-    println!("  PC (Local) : {local_url}");
-    println!("  Quest / LAN: {lan_url}");
+    println!("  PC (Local)  : {local_url}");
+    println!("  Quest / LAN : {lan_url}");
     println!("  One-time PIN: {pin}");
-    println!("  Default TTL : {ttl_secs} 秒（メモリ上のみ保持・終了時に完全消去）");
+    println!("  Default TTL : {ttl_secs}s (RAM only, wiped on exit)");
     println!("------------------------------------------------------------");
     if !qr_terminal.is_empty() {
         println!("{qr_terminal}");
         println!("------------------------------------------------------------");
     }
-    println!("  [Quest での初回接続手順]");
-    println!("   1. Quest ブラウザで {lan_url} を開く");
-    println!("   2. 証明書警告が出たら「詳細設定」→「アクセスする」を押す");
-    println!("   3. PIN「{pin}」を入力して接続");
-    println!("  ※ 別端末から接続できない場合は Windows ファイアウォールで許可してください。");
-    println!("  ※ 終了するには Ctrl+C を押してください。");
+    println!("  [First-time Quest / Mobile Setup]");
+    println!("   1. Open {lan_url} in Quest or mobile browser");
+    println!("   2. Accept the self-signed cert warning (Advanced -> Proceed)");
+    println!("   3. Enter PIN: {pin}");
+    println!("  * If LAN devices cannot connect, allow GhostClip in Windows Firewall.");
+    println!("  * Press Ctrl+C to wipe memory and exit.");
     println!("============================================================");
 }
