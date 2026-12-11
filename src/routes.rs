@@ -46,6 +46,7 @@ struct AuthRequest {
 
 #[derive(Serialize)]
 struct ErrorResponse {
+    code: &'static str,
     error: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     retry_after_secs: Option<u64>,
@@ -162,6 +163,7 @@ async fn auth_handler(
         AuthOutcome::InvalidPin => (
             StatusCode::UNAUTHORIZED,
             Json(ErrorResponse {
+                code: "invalid_pin",
                 error: "PIN が正しくありません。".to_string(),
                 retry_after_secs: None,
             }),
@@ -170,6 +172,7 @@ async fn auth_handler(
         AuthOutcome::RateLimited { retry_after_secs } => (
             StatusCode::TOO_MANY_REQUESTS,
             Json(ErrorResponse {
+                code: "rate_limited",
                 error: format!(
                     "認証試行回数の上限に達しました。{retry_after_secs} 秒後に再試行してください。"
                 ),
@@ -228,6 +231,7 @@ async fn create_item_handler(
         Err(AddItemError::EmptyContent) => (
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse {
+                code: "empty_content",
                 error: "空のテキストは送信できません。".to_string(),
                 retry_after_secs: None,
             }),
@@ -236,6 +240,7 @@ async fn create_item_handler(
         Err(AddItemError::TooLarge) => (
             StatusCode::PAYLOAD_TOO_LARGE,
             Json(ErrorResponse {
+                code: "too_large",
                 error: "テキストサイズの上限（64 KB）を超えています。".to_string(),
                 retry_after_secs: None,
             }),
@@ -346,6 +351,7 @@ fn unauthorized_response() -> Response {
     (
         StatusCode::UNAUTHORIZED,
         Json(ErrorResponse {
+            code: "unauthorized",
             error: "認証が必要です。PIN を入力してください。".to_string(),
             retry_after_secs: None,
         }),

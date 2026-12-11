@@ -549,16 +549,19 @@
         <span id="conn-badge" class="badge"><span class="dot"></span><span id="conn-text">接続確認中</span></span>
         <span class="badge">Zero Persistence</span>
       </div>
-      <div id="header-actions" class="header-actions hidden">
-        <button id="toggle-connect-btn" type="button" class="small hidden">接続情報 (QR/PIN)</button>
-        <button id="clear-all-btn" type="button" class="danger small">すべて消去</button>
+      <div class="header-actions">
+        <button id="lang-toggle-btn" type="button" class="small" aria-label="Switch language">EN</button>
+        <div id="header-actions" class="header-actions hidden">
+          <button id="toggle-connect-btn" type="button" class="small hidden" data-i18n="btnConnectInfo">接続情報 (QR/PIN)</button>
+          <button id="clear-all-btn" type="button" class="danger small" data-i18n="btnClearAll">すべて消去</button>
+        </div>
       </div>
     </header>
 
     <!-- PIN Auth View -->
     <section id="auth-view" class="card auth-box hidden">
-      <h2 class="card-title">PIN 認証</h2>
-      <p>PC 画面またはコンソールに表示されたワンタイム PIN を入力してください。</p>
+      <h2 class="card-title" data-i18n="authTitle">PIN 認証</h2>
+      <p data-i18n="authDesc">PC 画面またはコンソールに表示されたワンタイム PIN を入力してください。</p>
       <div id="auth-error" class="auth-error hidden"></div>
       <input
         id="pin-input"
@@ -568,9 +571,10 @@
         autocomplete="one-time-code"
         maxlength="6"
         placeholder="••••••"
+        data-i18n-aria="oneTimePin"
         aria-label="ワンタイム PIN"
       >
-      <div class="keypad" aria-label="PIN テンキー">
+      <div class="keypad" data-i18n-aria="pinKeypadAria" aria-label="PIN テンキー">
         <button type="button" data-key="1">1</button>
         <button type="button" data-key="2">2</button>
         <button type="button" data-key="3">3</button>
@@ -580,11 +584,11 @@
         <button type="button" data-key="7">7</button>
         <button type="button" data-key="8">8</button>
         <button type="button" data-key="9">9</button>
-        <button type="button" data-key="clear">クリア</button>
+        <button type="button" data-key="clear" data-i18n="keypadClear">クリア</button>
         <button type="button" data-key="0">0</button>
         <button type="button" data-key="back">⌫</button>
       </div>
-      <button id="auth-submit-btn" type="button" class="primary" style="width: 100%;">接続する</button>
+      <button id="auth-submit-btn" type="button" class="primary" style="width: 100%;" data-i18n="authSubmit">接続する</button>
     </section>
 
     <!-- Main App View -->
@@ -592,30 +596,30 @@
       <!-- PC Local Connection Info -->
       <section id="connect-panel" class="card hidden">
         <div class="card-header">
-          <h2 class="card-title">Quest / スマホ接続情報</h2>
-          <button id="hide-connect-btn" type="button" class="small">閉じる</button>
+          <h2 class="card-title" data-i18n="connectTitle">Quest / スマホ接続情報</h2>
+          <button id="hide-connect-btn" type="button" class="small" data-i18n="btnClose">閉じる</button>
         </div>
         <div class="connect-grid">
           <div class="connect-meta">
             <div class="kv-row">
-              <span class="kv-label">LAN URL（Quest ブラウザで開く）</span>
+              <span class="kv-label" data-i18n="lanUrlLabel">LAN URL（Quest ブラウザで開く）</span>
               <div class="kv-value-row">
                 <span id="lan-url-text" class="mono-pill"></span>
-                <button id="copy-lan-url-btn" type="button" class="small">URL をコピー</button>
+                <button id="copy-lan-url-btn" type="button" class="small" data-i18n="btnCopyUrl">URL をコピー</button>
               </div>
             </div>
             <div class="kv-row">
-              <span class="kv-label">ワンタイム PIN</span>
+              <span class="kv-label" data-i18n="oneTimePin">ワンタイム PIN</span>
               <div class="kv-value-row">
                 <span id="pin-text" class="pin-big"></span>
               </div>
             </div>
           </div>
           <div>
-            <div id="qr-box" class="qr-frame" aria-label="LAN URL QR コード"></div>
+            <div id="qr-box" class="qr-frame" data-i18n-aria="qrAria" aria-label="LAN URL QR コード"></div>
           </div>
         </div>
-        <div class="quest-tip">
+        <div class="quest-tip" data-i18n="questTip">
           Quest ブラウザで初回アクセス時は自己署名証明書の警告が表示されます。「詳細設定」→「安全ではありませんがアクセスする」で進んだあと、上の PIN を入力してください。
         </div>
       </section>
@@ -623,41 +627,41 @@
       <!-- Composer -->
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">テキスト / シークレットを送信</h2>
-          <span class="badge">Ctrl + Enter で送信</span>
+          <h2 class="card-title" data-i18n="composerTitle">テキスト / シークレットを送信</h2>
+          <span class="badge" data-i18n="ctrlEnterHint">Ctrl + Enter で送信</span>
         </div>
         <form id="send-form" class="form-grid">
-          <input id="label-input" type="text" maxlength="80" placeholder="ラベル（任意：例 YouTube API Key / パスワード）">
-          <textarea id="content-input" placeholder="ここにテキスト、URL、API Key などを貼り付け..."></textarea>
+          <input id="label-input" type="text" maxlength="80" data-i18n-placeholder="labelPlaceholder" placeholder="ラベル（任意：例 YouTube API Key / パスワード）">
+          <textarea id="content-input" data-i18n-placeholder="contentPlaceholder" placeholder="ここにテキスト、URL、API Key などを貼り付け..."></textarea>
           <div class="form-row">
             <div class="toggles">
               <label class="toggle-pill">
                 <input id="secret-toggle" type="checkbox" checked>
-                <span>伏せ字にする</span>
+                <span data-i18n="toggleSecret">伏せ字にする</span>
               </label>
               <label class="toggle-pill">
                 <input id="burn-toggle" type="checkbox">
-                <span>1回コピー後に自動削除</span>
+                <span data-i18n="toggleBurn">1回コピー後に自動削除</span>
               </label>
               <div class="ttl-wrap">
-                <span class="kv-label">自動消去</span>
-                <select id="ttl-select" aria-label="自動消去タイマー">
-                  <option value="60">1分</option>
-                  <option value="300" selected>5分</option>
-                  <option value="900">15分</option>
-                  <option value="1800">30分</option>
+                <span class="kv-label" data-i18n="ttlLabel">自動消去</span>
+                <select id="ttl-select" data-i18n-aria="ttlAria" aria-label="自動消去タイマー">
+                  <option value="60" data-i18n="ttl1m">1分</option>
+                  <option value="300" selected data-i18n="ttl5m">5分</option>
+                  <option value="900" data-i18n="ttl15m">15分</option>
+                  <option value="1800" data-i18n="ttl30m">30分</option>
                 </select>
               </div>
             </div>
-            <button id="send-btn" type="submit" class="primary">送信する</button>
+            <button id="send-btn" type="submit" class="primary" data-i18n="btnSend">送信する</button>
           </div>
         </form>
       </section>
 
       <!-- Items -->
       <div class="items-header">
-        <h2 class="card-title">共有アイテム (<span id="items-count">0</span>)</h2>
-        <span class="kv-label">コピー後は自動でカウントダウン消去されます</span>
+        <h2 class="card-title"><span data-i18n="itemsTitle">共有アイテム</span> (<span id="items-count">0</span>)</h2>
+        <span class="kv-label" data-i18n="itemsSub">コピー後は自動でカウントダウン消去されます</span>
       </div>
       <div id="items-list" class="items-list"></div>
     </main>
@@ -667,7 +671,158 @@
 
   <script>
     (() => {
+      const I18N = {
+        ja: {
+          langSwitch: 'EN',
+          langSwitchAria: 'Switch to English',
+          connChecking: '接続確認中',
+          connConnecting: 'リアルタイム接続中...',
+          connSynced: '同期中 (LAN HTTPS)',
+          connReconnecting: '再接続待機中...',
+          connUnauth: 'PIN 未認証',
+          connError: '接続エラー',
+          btnConnectInfo: '接続情報 (QR/PIN)',
+          btnClearAll: 'すべて消去',
+          authTitle: 'PIN 認証',
+          authDesc: 'PC 画面またはコンソールに表示されたワンタイム PIN を入力してください。',
+          oneTimePin: 'ワンタイム PIN',
+          pinKeypadAria: 'PIN テンキー',
+          keypadClear: 'クリア',
+          authSubmit: '接続する',
+          connectTitle: 'Quest / スマホ接続情報',
+          btnClose: '閉じる',
+          lanUrlLabel: 'LAN URL（Quest ブラウザで開く）',
+          btnCopyUrl: 'URL をコピー',
+          qrAria: 'LAN URL QR コード',
+          questTip: 'Quest ブラウザで初回アクセス時は自己署名証明書の警告が表示されます。「詳細設定」→「安全ではありませんがアクセスする」で進んだあと、上の PIN を入力してください。',
+          composerTitle: 'テキスト / シークレットを送信',
+          ctrlEnterHint: 'Ctrl + Enter で送信',
+          labelPlaceholder: 'ラベル（任意：例 YouTube API Key / パスワード）',
+          contentPlaceholder: 'ここにテキスト、URL、API Key などを貼り付け...',
+          toggleSecret: '伏せ字にする',
+          toggleBurn: '1回コピー後に自動削除',
+          ttlLabel: '自動消去',
+          ttlAria: '自動消去タイマー',
+          ttl1m: '1分',
+          ttl5m: '5分',
+          ttl15m: '15分',
+          ttl30m: '30分',
+          btnSend: '送信する',
+          itemsTitle: '共有アイテム',
+          itemsSub: 'コピー後は自動でカウントダウン消去されます',
+          emptyItems: '共有中のアイテムはありません。上のフォームから送信するとリアルタイムで表示されます。',
+          badgeBurn: '🔥 1回コピーで削除',
+          badgeSecret: 'シークレット',
+          btnCopyBurn: 'コピー（後で自動削除）',
+          btnCopy: 'ワンタップコピー',
+          btnHide: '隠す',
+          btnShow: '表示',
+          btnCloseSelect: '選択欄を閉じる',
+          btnManualSelect: '手動選択',
+          btnDelete: '削除',
+          fallbackHint: '下の欄をタップすると全選択されます（Quest / ブラウザのコピー機能でコピー可能）',
+          toastCopyFallback: '自動コピーできない環境です。下の選択欄からコピーしてください',
+          toastCopiedBurned: 'コピーしました（1回制限のため削除されました）',
+          toastCopied: 'クリップボードにコピーしました',
+          toastUrlCopied: 'LAN URL をコピーしました',
+          toastUrlCopyManual: 'URL を手動でコピーしてください',
+          toastNoItemsToClear: '消去するアイテムはありません',
+          toastCleared: 'すべてのアイテムを消去しました',
+          toastEnterText: '送信するテキストを入力してください',
+          toastSent: '送信しました',
+          toastSendFailed: '送信に失敗しました',
+          errAuthFailed: '認証に失敗しました。',
+          errServerUnreachable: 'サーバーに接続できませんでした。',
+          errInvalidPin: 'PIN が正しくありません。',
+          errRateLimited: (s) => `認証試行回数の上限に達しました。${s} 秒後に再試行してください。`,
+          errUnauthorized: '認証が必要です。PIN を入力してください。',
+          errEmptyContent: '空のテキストは送信できません。',
+          errTooLarge: 'テキストサイズの上限（64 KB）を超えています。',
+          formatRemaining: (m, s) => (m > 0 ? `残り ${m}分${String(s).padStart(2, '0')}秒` : `残り ${s}秒`),
+        },
+        en: {
+          langSwitch: '日本語',
+          langSwitchAria: '日本語に切り替え',
+          connChecking: 'Checking...',
+          connConnecting: 'Connecting...',
+          connSynced: 'Synced (LAN HTTPS)',
+          connReconnecting: 'Reconnecting...',
+          connUnauth: 'PIN Required',
+          connError: 'Connection Error',
+          btnConnectInfo: 'Connect Info (QR/PIN)',
+          btnClearAll: 'Clear All',
+          authTitle: 'PIN Verification',
+          authDesc: 'Enter the one-time PIN shown on your PC screen or console.',
+          oneTimePin: 'One-time PIN',
+          pinKeypadAria: 'PIN keypad',
+          keypadClear: 'Clear',
+          authSubmit: 'Connect',
+          connectTitle: 'Quest / Mobile Connection Info',
+          btnClose: 'Close',
+          lanUrlLabel: 'LAN URL (Open in Quest browser)',
+          btnCopyUrl: 'Copy URL',
+          qrAria: 'LAN URL QR code',
+          questTip: 'On first visit in Quest browser, a self-signed certificate warning appears. Click "Advanced" -> "Proceed" and then enter the PIN above.',
+          composerTitle: 'Send Text / Secret',
+          ctrlEnterHint: 'Ctrl + Enter to send',
+          labelPlaceholder: 'Label (optional: e.g. YouTube API Key / Password)',
+          contentPlaceholder: 'Paste text, URL, API Key, etc. here...',
+          toggleSecret: 'Mask as secret',
+          toggleBurn: 'Burn after 1 copy',
+          ttlLabel: 'Auto-expire',
+          ttlAria: 'Auto-expire timer',
+          ttl1m: '1 min',
+          ttl5m: '5 min',
+          ttl15m: '15 min',
+          ttl30m: '30 min',
+          btnSend: 'Send',
+          itemsTitle: 'Shared Items',
+          itemsSub: 'Items expire automatically after the countdown',
+          emptyItems: 'No shared items yet. Send text above to sync in real time.',
+          badgeBurn: '🔥 Burn after read',
+          badgeSecret: 'Secret',
+          btnCopyBurn: 'Copy (Burn after read)',
+          btnCopy: 'One-Tap Copy',
+          btnHide: 'Hide',
+          btnShow: 'Show',
+          btnCloseSelect: 'Close Box',
+          btnManualSelect: 'Select Box',
+          btnDelete: 'Delete',
+          fallbackHint: 'Tap the box below to select all (use browser / Quest copy menu).',
+          toastCopyFallback: 'Auto-copy unavailable here. Copy from the box below.',
+          toastCopiedBurned: 'Copied (burned after reading)',
+          toastCopied: 'Copied to clipboard',
+          toastUrlCopied: 'LAN URL copied',
+          toastUrlCopyManual: 'Please copy the URL manually',
+          toastNoItemsToClear: 'No items to clear',
+          toastCleared: 'Cleared all items',
+          toastEnterText: 'Enter text to send',
+          toastSent: 'Sent',
+          toastSendFailed: 'Failed to send',
+          errAuthFailed: 'Authentication failed.',
+          errServerUnreachable: 'Could not reach the server.',
+          errInvalidPin: 'Incorrect PIN.',
+          errRateLimited: (s) => `Too many attempts. Please try again in ${s}s.`,
+          errUnauthorized: 'Authentication required. Please enter the PIN.',
+          errEmptyContent: 'Cannot send empty text.',
+          errTooLarge: 'Text exceeds the 64 KB limit.',
+          formatRemaining: (m, s) => (m > 0 ? `${m}m ${String(s).padStart(2, '0')}s left` : `${s}s left`),
+        },
+      };
+
+      function detectInitialLang() {
+        try {
+          const saved = localStorage.getItem('ghostclip_lang');
+          if (saved === 'ja' || saved === 'en') return saved;
+        } catch (_) {}
+        const navLang = (navigator.language || '').toLowerCase();
+        return navLang.startsWith('ja') ? 'ja' : 'en';
+      }
+
       const state = {
+        lang: detectInitialLang(),
+        connStatusKind: '',
+        connStatusKey: 'connChecking',
         info: null,
         items: [],
         revealed: new Set(),
@@ -678,9 +833,25 @@
         reconnectTimer: null,
       };
 
+      function t(key) {
+        return I18N[state.lang][key];
+      }
+
+      function resolveApiError(err, fallbackKey) {
+        if (err && typeof err === 'object') {
+          if (err.code === 'invalid_pin') return t('errInvalidPin');
+          if (err.code === 'rate_limited') return t('errRateLimited')(err.retry_after_secs || 30);
+          if (err.code === 'unauthorized') return t('errUnauthorized');
+          if (err.code === 'empty_content') return t('errEmptyContent');
+          if (err.code === 'too_large') return t('errTooLarge');
+        }
+        return t(fallbackKey);
+      }
+
       const el = {
         connBadge: document.getElementById('conn-badge'),
         connText: document.getElementById('conn-text'),
+        langToggleBtn: document.getElementById('lang-toggle-btn'),
         headerActions: document.getElementById('header-actions'),
         toggleConnectBtn: document.getElementById('toggle-connect-btn'),
         clearAllBtn: document.getElementById('clear-all-btn'),
@@ -706,6 +877,34 @@
         toast: document.getElementById('toast'),
       };
 
+      function applyTranslations() {
+        document.documentElement.lang = state.lang;
+        el.langToggleBtn.textContent = t('langSwitch');
+        el.langToggleBtn.setAttribute('aria-label', t('langSwitchAria'));
+
+        document.querySelectorAll('[data-i18n]').forEach((node) => {
+          const key = node.getAttribute('data-i18n');
+          if (key && I18N[state.lang][key]) {
+            node.textContent = I18N[state.lang][key];
+          }
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+          const key = node.getAttribute('data-i18n-placeholder');
+          if (key && I18N[state.lang][key]) {
+            node.setAttribute('placeholder', I18N[state.lang][key]);
+          }
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach((node) => {
+          const key = node.getAttribute('data-i18n-aria');
+          if (key && I18N[state.lang][key]) {
+            node.setAttribute('aria-label', I18N[state.lang][key]);
+          }
+        });
+
+        setConnStatus(state.connStatusKind, state.connStatusKey);
+        renderItems();
+      }
+
       let toastTimer = null;
       function showToast(msg) {
         el.toast.textContent = msg;
@@ -716,9 +915,11 @@
         }, 2600);
       }
 
-      function setConnStatus(kind, label) {
+      function setConnStatus(kind, statusKey) {
+        state.connStatusKind = kind;
+        state.connStatusKey = statusKey;
         el.connBadge.className = 'badge' + (kind ? ' ' + kind : '');
-        el.connText.textContent = label;
+        el.connText.textContent = t(statusKey);
       }
 
       async function apiFetch(url, options = {}) {
@@ -770,7 +971,7 @@
         const diffSec = Math.max(0, Math.ceil((expiresAtMs - now) / 1000));
         const m = Math.floor(diffSec / 60);
         const s = diffSec % 60;
-        return m > 0 ? `${m}分${String(s).padStart(2, '0')}秒` : `${s}秒`;
+        return t('formatRemaining')(m, s);
       }
 
       function syncItemsFromSnapshot(items, serverTimeMs) {
@@ -795,7 +996,7 @@
         if (state.items.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'empty-state';
-          empty.textContent = '共有中のアイテムはありません。上のフォームから送信するとリアルタイムで表示されます。';
+          empty.textContent = t('emptyItems');
           el.itemsList.appendChild(empty);
           return;
         }
@@ -827,21 +1028,21 @@
           if (item.burn_after_read) {
             const burnBadge = document.createElement('span');
             burnBadge.className = 'badge warn';
-            burnBadge.textContent = '🔥 1回コピーで削除';
+            burnBadge.textContent = t('badgeBurn');
             tags.appendChild(burnBadge);
           }
 
           if (item.is_secret) {
             const secBadge = document.createElement('span');
             secBadge.className = 'badge';
-            secBadge.textContent = 'シークレット';
+            secBadge.textContent = t('badgeSecret');
             tags.appendChild(secBadge);
           }
 
           const ttlBadge = document.createElement('span');
           ttlBadge.className = 'badge ttl-badge';
           ttlBadge.dataset.expiresAt = String(item.expires_at_ms);
-          ttlBadge.textContent = '残り ' + formatRemaining(item.expires_at_ms);
+          ttlBadge.textContent = formatRemaining(item.expires_at_ms);
 
           meta.appendChild(tags);
           meta.appendChild(ttlBadge);
@@ -861,13 +1062,13 @@
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
           copyBtn.className = 'primary copy-btn';
-          copyBtn.textContent = item.burn_after_read ? 'コピー（後で自動削除）' : 'ワンタップコピー';
+          copyBtn.textContent = item.burn_after_read ? t('btnCopyBurn') : t('btnCopy');
           copyBtn.addEventListener('click', async () => {
             const ok = await copyTextWithFallback(item.content);
             if (!ok) {
               state.fallbackOpen.add(item.id);
               renderItems();
-              showToast('自動コピーできない環境です。下の選択欄からコピーしてください');
+              showToast(t('toastCopyFallback'));
               return;
             }
             try {
@@ -877,15 +1078,15 @@
               if (res.ok) {
                 const data = await res.json();
                 if (data.burned) {
-                  showToast('コピーしました（1回制限のため削除されました）');
+                  showToast(t('toastCopiedBurned'));
                 } else {
-                  showToast('クリップボードにコピーしました');
+                  showToast(t('toastCopied'));
                 }
               } else {
-                showToast('クリップボードにコピーしました');
+                showToast(t('toastCopied'));
               }
             } catch (_) {
-              showToast('クリップボードにコピーしました');
+              showToast(t('toastCopied'));
             }
           });
           actions.appendChild(copyBtn);
@@ -893,7 +1094,7 @@
           if (item.is_secret) {
             const eyeBtn = document.createElement('button');
             eyeBtn.type = 'button';
-            eyeBtn.textContent = isVisible ? '隠す' : '表示';
+            eyeBtn.textContent = isVisible ? t('btnHide') : t('btnShow');
             eyeBtn.addEventListener('click', () => {
               if (state.revealed.has(item.id)) {
                 state.revealed.delete(item.id);
@@ -907,7 +1108,7 @@
 
           const selectModeBtn = document.createElement('button');
           selectModeBtn.type = 'button';
-          selectModeBtn.textContent = state.fallbackOpen.has(item.id) ? '選択欄を閉じる' : '手動選択';
+          selectModeBtn.textContent = state.fallbackOpen.has(item.id) ? t('btnCloseSelect') : t('btnManualSelect');
           selectModeBtn.addEventListener('click', () => {
             if (state.fallbackOpen.has(item.id)) {
               state.fallbackOpen.delete(item.id);
@@ -921,7 +1122,7 @@
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
           delBtn.className = 'danger';
-          delBtn.textContent = '削除';
+          delBtn.textContent = t('btnDelete');
           delBtn.addEventListener('click', async () => {
             await apiFetch(`/api/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           });
@@ -934,7 +1135,7 @@
             const fb = document.createElement('div');
             fb.className = 'fallback-box';
             const hint = document.createElement('small');
-            hint.textContent = '下の欄をタップすると全選択されます（Quest / ブラウザのコピー機能でコピー可能）';
+            hint.textContent = t('fallbackHint');
             const field = document.createElement('input');
             field.type = 'text';
             field.readOnly = true;
@@ -970,13 +1171,13 @@
 
       function connectSse() {
         closeSse();
-        setConnStatus('warn', 'リアルタイム接続中...');
+        setConnStatus('warn', 'connConnecting');
         const es = new EventSource('/api/events');
         state.sse = es;
 
         es.onopen = () => {
           state.reconnectDelayMs = 1000;
-          setConnStatus('ok', '同期中 (LAN HTTPS)');
+          setConnStatus('ok', 'connSynced');
         };
 
         es.onmessage = (event) => {
@@ -1006,7 +1207,7 @@
         };
 
         es.onerror = () => {
-          setConnStatus('danger', '再接続待機中...');
+          setConnStatus('danger', 'connReconnecting');
           es.close();
           state.sse = null;
           const delay = state.reconnectDelayMs;
@@ -1046,12 +1247,12 @@
             el.pinInput.value = '';
             await bootstrap();
           } else {
-            const err = await res.json().catch(() => ({ error: '認証に失敗しました。' }));
-            el.authError.textContent = err.error || '認証に失敗しました。';
+            const err = await res.json().catch(() => null);
+            el.authError.textContent = resolveApiError(err, 'errAuthFailed');
             el.authError.classList.remove('hidden');
           }
         } catch (_) {
-          el.authError.textContent = 'サーバーに接続できませんでした。';
+          el.authError.textContent = t('errServerUnreachable');
           el.authError.classList.remove('hidden');
         } finally {
           el.authSubmitBtn.disabled = false;
@@ -1072,7 +1273,7 @@
           }
 
           if (!info.authenticated) {
-            setConnStatus('warn', 'PIN 未認証');
+            setConnStatus('warn', 'connUnauth');
             el.headerActions.classList.add('hidden');
             el.appView.classList.add('hidden');
             el.authView.classList.remove('hidden');
@@ -1097,11 +1298,19 @@
 
           connectSse();
         } catch (_) {
-          setConnStatus('danger', '接続エラー');
+          setConnStatus('danger', 'connError');
         }
       }
 
       // Event bindings
+      el.langToggleBtn.addEventListener('click', () => {
+        state.lang = state.lang === 'ja' ? 'en' : 'ja';
+        try {
+          localStorage.setItem('ghostclip_lang', state.lang);
+        } catch (_) {}
+        applyTranslations();
+      });
+
       document.querySelectorAll('.keypad button').forEach((btn) => {
         btn.addEventListener('click', () => {
           const key = btn.dataset.key;
@@ -1136,17 +1345,17 @@
         const url = el.lanUrlText.textContent;
         if (!url) return;
         const ok = await copyTextWithFallback(url);
-        showToast(ok ? 'LAN URL をコピーしました' : 'URL を手動でコピーしてください');
+        showToast(ok ? t('toastUrlCopied') : t('toastUrlCopyManual'));
       });
 
       el.clearAllBtn.addEventListener('click', async () => {
         if (state.items.length === 0) {
-          showToast('消去するアイテムはありません');
+          showToast(t('toastNoItemsToClear'));
           return;
         }
         const res = await apiFetch('/api/items', { method: 'DELETE' });
         if (res.ok) {
-          showToast('すべてのアイテムを消去しました');
+          showToast(t('toastCleared'));
         }
       });
 
@@ -1161,7 +1370,7 @@
         e.preventDefault();
         const content = el.contentInput.value;
         if (!content.trim()) {
-          showToast('送信するテキストを入力してください');
+          showToast(t('toastEnterText'));
           return;
         }
         const res = await apiFetch('/api/items', {
@@ -1177,10 +1386,10 @@
         if (res.ok) {
           el.contentInput.value = '';
           el.labelInput.value = '';
-          showToast('送信しました');
+          showToast(t('toastSent'));
         } else {
-          const err = await res.json().catch(() => ({ error: '送信に失敗しました' }));
-          showToast(err.error || '送信に失敗しました');
+          const err = await res.json().catch(() => null);
+          showToast(resolveApiError(err, 'toastSendFailed'));
         }
       });
 
@@ -1189,11 +1398,12 @@
         document.querySelectorAll('.ttl-badge').forEach((badge) => {
           const exp = Number(badge.dataset.expiresAt);
           if (exp) {
-            badge.textContent = '残り ' + formatRemaining(exp);
+            badge.textContent = formatRemaining(exp);
           }
         });
       }, 1000);
 
+      applyTranslations();
       bootstrap();
     })();
   </script>
